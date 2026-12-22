@@ -1,0 +1,335 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--fontSans);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --shadow-x: var(--shadow-x);
+  --shadow-y: var(--shadow-y);
+  --shadow-blur: var(--shadow-blur);
+  --shadow-spread: var(--shadow-spread);
+  --shadow-color: var(--shadow-color);
+}
+
+:root {
+  --fontSans: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  --radius: 0.25rem;
+
+  /* 黑白极简主题 */
+  --background: rgba(8, 8, 8, 1);
+  --foreground: rgba(250, 250, 250, 1);
+  --card: rgba(14, 14, 14, 1);
+  --card-foreground: rgba(250, 250, 250, 1);
+  --popover: rgba(14, 14, 14, 1);
+  --popover-foreground: rgba(250, 250, 250, 1);
+  --primary: rgba(250, 250, 250, 1);
+  --primary-foreground: rgba(8, 8, 8, 1);
+  --secondary: rgba(28, 28, 28, 1);
+  --secondary-foreground: rgba(200, 200, 200, 1);
+  --muted: rgba(20, 20, 20, 1);
+  --muted-foreground: rgba(140, 140, 140, 1);
+  --accent: rgba(36, 36, 36, 1);
+  --accent-foreground: rgba(220, 220, 220, 1);
+  --destructive: rgba(255, 80, 80, 1);
+  --destructive-foreground: rgba(255, 255, 255, 1);
+  --border: rgba(40, 40, 40, 1);
+  --input: rgba(30, 30, 30, 1);
+  --ring: rgba(100, 100, 100, 1);
+  --chart-1: rgba(250, 250, 250, 1);
+  --chart-2: rgba(180, 180, 180, 1);
+  --chart-3: rgba(120, 120, 120, 1);
+  --chart-4: rgba(80, 80, 80, 1);
+  --chart-5: rgba(40, 40, 40, 1);
+  --sidebar: rgba(12, 12, 12, 1);
+  --sidebar-foreground: rgba(250, 250, 250, 1);
+  --sidebar-primary: rgba(250, 250, 250, 1);
+  --sidebar-primary-foreground: rgba(8, 8, 8, 1);
+  --sidebar-accent: rgba(28, 28, 28, 1);
+  --sidebar-accent-foreground: rgba(200, 200, 200, 1);
+  --sidebar-border: rgba(40, 40, 40, 1);
+  --sidebar-ring: rgba(80, 80, 80, 1);
+  --shadow-x: 0px;
+  --shadow-y: 4px;
+  --shadow-blur: 24px;
+  --shadow-spread: 0px;
+  --shadow-color: rgba(0, 0, 0, 0.8);
+
+  /* 自定义设计变量 */
+  --nav-height: 72px;
+  --page-width: 1440px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    overflow-x: hidden;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer utilities {
+  .shadow-custom {
+    box-shadow: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) var(--shadow-color);
+  }
+
+  /* 大标题字体 */
+  .font-display {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* 跑马灯动画 */
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  .animate-marquee {
+    animation: marquee 18s linear infinite;
+  }
+
+  /* 浮动动画 */
+  @keyframes float {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    33% { transform: translateY(-12px) rotate(2deg); }
+    66% { transform: translateY(-6px) rotate(-1deg); }
+  }
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  /* 渐入动画 */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(32px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 磨砂提示弹窗闪烁动画（一闪一闪调透明度，节奏放缓） */
+  @keyframes toastBreathe {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  .toast-breathe {
+    animation: toastBreathe 1.8s ease-in-out infinite;
+  }
+
+  /* 玻璃质感面板：边缘浅、中间深（玻璃透视感），边缘线有粗细变化 */
+  .toast-glass {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.13) 45%,
+      rgba(255, 255, 255, 0.13) 55%,
+      rgba(255, 255, 255, 0.04) 100%
+    );
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.085),
+      inset 0 1px 0 rgba(255, 255, 255, 0.255),
+      inset 0 -2px 0 rgba(255, 255, 255, 0.136),
+      inset 0 0 24px rgba(255, 255, 255, 0.0425),
+      0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .animate-fade-in-up {
+    animation: fadeInUp 0.8s ease-out forwards;
+  }
+  .animate-fade-in-up-delay-1 {
+    animation: fadeInUp 0.8s ease-out 0.15s forwards;
+    opacity: 0;
+  }
+  .animate-fade-in-up-delay-2 {
+    animation: fadeInUp 0.8s ease-out 0.3s forwards;
+    opacity: 0;
+  }
+  .animate-fade-in-up-delay-3 {
+    animation: fadeInUp 0.8s ease-out 0.45s forwards;
+    opacity: 0;
+  }
+
+  /* 光标闪烁 */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  .animate-blink {
+    animation: blink 1s step-end infinite;
+  }
+
+  /* 导航栏毛玻璃 */
+  .nav-blur {
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    background: rgba(8, 8, 8, 0.85);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  /* 按钮悬停效果 */
+  .btn-outline-white {
+    border: 1px solid rgba(250, 250, 250, 0.3);
+    transition: all 0.25s ease;
+  }
+  .btn-outline-white:hover {
+    border-color: rgba(250, 250, 250, 1);
+    background: rgba(250, 250, 250, 0.08);
+  }
+
+  /* 填充按钮 */
+  .btn-fill-white {
+    background: rgba(250, 250, 250, 1);
+    color: rgba(8, 8, 8, 1);
+    transition: all 0.25s ease;
+  }
+  .btn-fill-white:hover {
+    background: rgba(220, 220, 220, 1);
+  }
+
+  /* Tab 激活样式 */
+  .tab-active {
+    color: rgba(250, 250, 250, 1);
+    position: relative;
+  }
+  .tab-active::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: rgba(250, 250, 250, 1);
+    border-radius: 2px;
+  }
+
+  /* 分隔线渐变 */
+  .divider-gradient {
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    height: 1px;
+  }
+
+  /* 卡片悬停 */
+  .card-hover {
+    transition: transform 0.3s ease, border-color 0.3s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,255,255,0.2);
+  }
+
+  /* 齿轮旋转动画 */
+  @keyframes gearSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes gearSpinRev {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+  }
+  .gear-deco {
+    transition: transform 0.4s ease;
+  }
+  .gear-spin {
+    animation: gearSpin 2s linear infinite;
+  }
+  .gear-btn-spin {
+    animation: gearSpin 0.8s linear infinite;
+  }
+  .gear-btn-spin-rev {
+    animation: gearSpinRev 0.8s linear infinite;
+  }
+
+  /* 作品卡片入场动画 */
+  @keyframes cardFadeIn {
+    from { opacity: 0; transform: translateY(20px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .work-card-anim {
+    animation: cardFadeIn 0.5s ease-out both;
+  }
+
+  /* 鼓轮分类 hover */
+  .drum-item:hover span {
+    opacity: 0.7 !important;
+  }
+
+  /* 画布保存：加载转圈 + 遮罩淡入 */
+  @keyframes canvas-save-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes canvas-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+/* 全局滚动条：黑底轨道（Chromium / Edge / Chrome） */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #777;
+}
+
+/* 作品集分页箭头呼吸特效（一闪一闪类似呼吸） */
+@keyframes breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.breathe-arrow {
+  animation: breathe 2.6s ease-in-out infinite;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #555 #000000;
+}

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirecting…</title>
+    <script>
+      // SPA 兜底：深路径命中 GitHub Pages 404 时，把完整路径存入 sessionStorage，
+      // 跳回仓库根 index.html，由 index.html 启动脚本还原 URL，再交给 BrowserRouter。
+      (function () {
+        var parts = location.pathname.split("/");
+        var repo = parts[1];
+        sessionStorage.setItem("__redirect__", location.pathname + location.search);
+        location.replace("/" + repo + "/");
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

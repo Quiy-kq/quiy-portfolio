@@ -1,0 +1,80 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "src": "src/pages/Index.tsx"
+    }
+  ],
+  "components": [
+    {
+      "name": "AboutSection",
+      "src": "src/components/AboutSection.tsx",
+      "route": "/preview/about-section"
+    },
+    {
+      "name": "ChenCharSVG",
+      "src": "src/components/ChenCharSVG.tsx",
+      "route": "/preview/chen-char-svg"
+    },
+    {
+      "name": "ContactSection",
+      "src": "src/components/ContactSection.tsx",
+      "route": "/preview/contact-section"
+    },
+    {
+      "name": "ContactSignatureSVG",
+      "src": "src/components/ContactSignatureSVG.tsx",
+      "route": "/preview/contact-signature-svg"
+    },
+    {
+      "name": "ExperienceSection",
+      "src": "src/components/ExperienceSection.tsx",
+      "route": "/preview/experience-section"
+    },
+    {
+      "name": "FingerSVG",
+      "src": "src/components/FingerSVG.tsx",
+      "route": "/preview/finger-svg"
+    },
+    {
+      "name": "Footer",
+      "src": "src/components/Footer.tsx",
+      "route": "/preview/footer"
+    },
+    {
+      "name": "HeroGeometrySVG",
+      "src": "src/components/HeroGeometrySVG.tsx",
+      "route": "/preview/hero-geometry-svg"
+    },
+    {
+      "name": "HeroSection",
+      "src": "src/components/HeroSection.tsx",
+      "route": "/preview/hero-section"
+    },
+    {
+      "name": "Navbar",
+      "src": "src/components/Navbar.tsx",
+      "route": "/preview/navbar"
+    },
+    {
+      "name": "PaletteBrushSVG",
+      "src": "src/components/PaletteBrushSVG.tsx",
+      "route": "/preview/palette-brush-svg"
+    },
+    {
+      "name": "PlaceholderSection",
+      "src": "src/components/PlaceholderSection.tsx",
+      "route": "/preview/placeholder-section"
+    },
+    {
+      "name": "PortfolioSection",
+      "src": "src/components/PortfolioSection.tsx",
+      "route": "/preview/portfolio-section"
+    },
+    {
+      "name": "SkillsSection",
+      "src": "src/components/SkillsSection.tsx",
+      "route": "/preview/skills-section"
+    }
+  ]
+}
