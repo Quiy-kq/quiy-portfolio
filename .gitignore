@@ -430,3 +430,9 @@ public/works/work-292-A-2.jpg.webp
 public/works/work-293-A-3.jpg.webp
 public/works/work-294-A-4.jpg.webp
 public/works/work-295-A-5.jpg.webp
+# 超大原图（仅缩略图兜底入库，原图保留本地）与未引用残留
+public/works/work-291-www_png.png
+public/works/work-290-www_png.png
+public/works/work-292-222_png.png
+public/works/work-293-222_png.png
+public/works/work-343-00___jpg.jpg
