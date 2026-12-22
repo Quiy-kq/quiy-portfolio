@@ -143,8 +143,8 @@ export default function CanvasSidebar({
 
     ids.splice(fromIdx, 1);
     toIdx = ids.indexOf(toId);
-    // position 语义基于「面板视觉顺序」（上面 = 更靠上的图层）
-    const insertAt = position === "above" ? toIdx : toIdx + 1;
+    // 面板为 reverse 显示：视觉上方对应数组更靠后（高索引），视觉下方对应数组更靠前（低索引）
+    const insertAt = position === "above" ? toIdx + 1 : toIdx;
     ids.splice(insertAt, 0, fromId);
 
     reorderFrameImages(currentPageId!, frameId, ids, "调整图层顺序");
