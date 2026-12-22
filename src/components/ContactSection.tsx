@@ -1,10 +1,11 @@
 import { Download, Phone, Mail } from "lucide-react";
+import { resolveAsset } from "../lib/utils";
 
 export default function ContactSection() {
   const handleDownloadResume = () => {
     console.log(`[ContactSection] Download resume clicked`);
     const link = document.createElement("a");
-    link.href = "/resume.pdf";
+    link.href = resolveAsset("/resume.pdf");
     link.download = `陈淇-视觉设计-13682936626.pdf`;
     link.click();
   };
@@ -39,7 +40,7 @@ export default function ContactSection() {
           style={{ width: "clamp(220px, 32vw, 480px)" }}
         >
           <img
-            src="/center-logo.png"
+            src={resolveAsset("/center-logo.png")}
             alt="陈淇 Quiy Logo"
             className="w-full h-auto max-h-[min(40vh,380px)] object-contain select-none pointer-events-none"
             draggable={false}

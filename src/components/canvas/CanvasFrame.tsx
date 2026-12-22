@@ -16,6 +16,7 @@ import { cascadePlacement } from "./canvasTypes";
 import { fileToFrameImage, isAcceptedImage } from "./canvasImport";
 import { useCanvas } from "./CanvasContext";
 import { Trash2, Upload, Edit3, Check, X, GripHorizontal } from "lucide-react";
+import { resolveAsset } from "../../lib/utils";
 
 interface CanvasFrameProps {
   frame: FrameData;
@@ -1307,7 +1308,7 @@ function FrameImageLayer({
       {frame.images.map((img) => {
         const isImgSelected = editMode && selectedImageIds.includes(img.id);
         const useFallback = brokenThumbIds.has(img.id);
-        const imgSrc = useFallback ? img.url : img.thumbnailUrl || img.url;
+        const imgSrc = resolveAsset(useFallback ? img.url : img.thumbnailUrl || img.url);
         return (
           <div
             key={img.id}

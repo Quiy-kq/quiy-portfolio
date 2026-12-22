@@ -1,6 +1,7 @@
 // ─── 画布数据类型定义 ─────────────────────────────────────────────────────────
 
 import type { Category } from "../PortfolioSection";
+import { resolveAsset } from "../../lib/utils";
 
 /** Frame 底部标题栏高度（编辑模式可见） */
 export const FRAME_TITLE_BAR_H = 28;
@@ -78,7 +79,7 @@ export const CANVAS_SNAPSHOT_VERSION = 1;
  */
 export async function fetchCanvasFromFile(): Promise<CanvasSnapshot | null> {
   try {
-    const resp = await fetch("/canvas-data.json", { cache: "no-cache" });
+    const resp = await fetch(resolveAsset("/canvas-data.json"), { cache: "no-cache" });
     if (!resp.ok) return null;
     const text = await resp.text();
     const snap = deserializeSnapshot(text);

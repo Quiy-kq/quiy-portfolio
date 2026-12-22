@@ -30,7 +30,7 @@ class ErrorBoundary extends React.Component<
 
 const App = () => (
   <>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/+$/, "")}>
       <ErrorBoundary>
         <Routes>
           <Route path="/" element={<Index />} />

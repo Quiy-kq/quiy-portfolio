@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Menu, X, Download } from "lucide-react";
+import { resolveAsset } from "../lib/utils";
 
 type NavTab = "home" | "about" | "experience" | "portfolio" | "skills" | "contact";
 
@@ -26,7 +27,7 @@ export default function Navbar({
 
   const handleDownloadResume = () => {
     const link = document.createElement("a");
-    link.href = "/resume.pdf";
+    link.href = resolveAsset("/resume.pdf");
     link.download = `陈淇-视觉设计-13682936626.pdf`;
     link.click();
   };

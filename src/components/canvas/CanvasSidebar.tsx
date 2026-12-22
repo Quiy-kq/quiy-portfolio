@@ -18,6 +18,7 @@ import {
   GripVertical,
 } from "lucide-react";
 import type { FrameData, FrameImage } from "./canvasTypes";
+import { resolveAsset } from "../../lib/utils";
 
 interface CanvasSidebarProps {
   currentPageId: string | null;
@@ -645,7 +646,7 @@ export default function CanvasSidebar({
                             >
                               {img.url ? (
                                 <img
-                                  src={img.thumbnailUrl || img.url}
+                                  src={resolveAsset(img.thumbnailUrl || img.url)}
                                   alt=""
                                   draggable={false}
                                   style={{

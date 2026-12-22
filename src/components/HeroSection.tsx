@@ -1,4 +1,5 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
+import { resolveAsset } from "../lib/utils";
 
 type NavTab = "home" | "about" | "experience" | "portfolio" | "skills" | "contact";
 
@@ -104,7 +105,7 @@ export default function HeroSection({ onTabChange = () => {} }: HeroSectionProps
               >
                 <span>关于我</span>
               </button>
-              <button onClick={() => { const link = document.createElement("a"); link.href = "/resume.pdf"; link.download = `陈淇-视觉设计-13682936626.pdf`; link.click(); }} className="btn-outline-white flex items-center justify-center gap-2 px-6 py-3 rounded-sm text-sm text-primary">
+              <button onClick={() => { const link = document.createElement("a"); link.href = resolveAsset("/resume.pdf"); link.download = `陈淇-视觉设计-13682936626.pdf`; link.click(); }} className="btn-outline-white flex items-center justify-center gap-2 px-6 py-3 rounded-sm text-sm text-primary">
                 <span>下载简历 PDF</span>
               </button>
             </div>
@@ -113,7 +114,7 @@ export default function HeroSection({ onTabChange = () => {} }: HeroSectionProps
           {/* 中央 Logo */}
           <div className="flex-1 min-w-0 flex items-center justify-center animate-float px-2" style={{ maxWidth: "480px" }}>
             <img
-              src="/center-logo.png"
+              src={resolveAsset("/center-logo.png")}
               alt="陈淇 Quiy Logo"
               className="w-full h-auto max-w-[min(100%,420px)] max-h-[min(42vh,380px)] object-contain select-none pointer-events-none"
               draggable={false}
