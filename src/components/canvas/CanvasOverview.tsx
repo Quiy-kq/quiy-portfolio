@@ -1254,9 +1254,6 @@ const {
         width: "100vw",
         height: "100vh",
         background: "#0d0d0d",
-        backgroundImage:
-          "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
-        backgroundSize: "40px 40px",
         display: "flex",
         overflow: "hidden",
         fontFamily: "var(--fontSans)",
