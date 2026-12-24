@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Layers, Pen, Zap, Sparkles } from "lucide-react";
 
 type SkillItem = {
@@ -71,6 +71,118 @@ function levelLabel(level: number): string {
   if (level >= 80) return `Proficient`;
   if (level >= 70) return `Skilled`;
   return `Familiar`;
+}
+
+/**
+ * 可拖拽技能进度条：拖动时填充、圆点、百分比实时跟随；松手后缓慢回弹到原始数值。
+ */
+function SkillBar({ skill, idx }: { skill: SkillItem; idx: number }) {
+  const base = skill.level;
+  const [display, setDisplay] = useState(base);
+  const [dragging, setDragging] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const displayRef = useRef(base);
+  const rafRef = useRef<number | null>(null);
+  const bounceDuration = 2000; // 与“陈”字回位速度一致
+
+  const updateDisplay = (v: number) => {
+    const clamped = Math.max(0, Math.min(100, v));
+    displayRef.current = clamped;
+    setDisplay(clamped);
+  };
+
+  const updateFromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    updateDisplay(pct);
+  };
+
+  const handleDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    setDragging(true);
+    trackRef.current?.setPointerCapture(e.pointerId);
+    updateFromPointer(e);
+  };
+
+  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragging) updateFromPointer(e);
+  };
+
+  const handleUp = () => {
+    setDragging(false);
+    // 松手后缓慢回弹回原始数值，条、圆点、百分比、标签一起平滑过渡
+    const startVal = displayRef.current;
+    const startTime = performance.now();
+    const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / bounceDuration);
+      updateDisplay(startVal + (base - startVal) * easeOut(t));
+      if (t < 1) rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  return (
+    <>
+      {/* 技能名 + 等级 + 数值 */}
+      <div className="flex items-center justify-between mb-2.5">
+        <div className="flex items-center gap-3">
+          <span
+            className="text-xs text-muted-foreground font-mono opacity-40"
+            style={{ minWidth: "20px" }}
+          >
+            {String(idx + 1).padStart(2, "0")}
+          </span>
+          <span className="text-sm font-medium text-primary tracking-wide group-hover:text-accent-foreground transition-colors duration-200">
+            {skill.name}
+          </span>
+          <span className="text-xs px-2 py-0.5 border border-border text-muted-foreground rounded-sm tracking-widest uppercase">
+            {levelLabel(display)}
+          </span>
+        </div>
+        <span className="text-xs font-mono text-muted-foreground group-hover:text-primary transition-colors duration-200">
+          {Math.round(display)}%
+        </span>
+      </div>
+
+      {/* 进度条轨道（可拖拽） */}
+      <div
+        ref={trackRef}
+        className="relative h-px bg-border overflow-visible"
+        style={{ cursor: dragging ? "grabbing" : "grab", touchAction: "none" }}
+        onPointerDown={handleDown}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        onPointerCancel={handleUp}
+      >
+        {/* 发光进度条 */}
+        <div
+          className="absolute top-0 left-0 h-full"
+          style={{
+            width: `${display}%`,
+            background: `linear-gradient(90deg, var(--muted-foreground), var(--primary))`,
+            transition: "none",
+          }}
+        />
+        {/* 端点圆点 */}
+        <div
+          className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-primary border border-background"
+          style={{
+            left: `calc(${display}% - 4px)`,
+            transition: "none",
+          }}
+        />
+      </div>
+    </>
+  );
 }
 
 export default function SkillsSection() {
@@ -160,44 +272,7 @@ export default function SkillsSection() {
                 onMouseEnter={() => setHoveredSkill(skill.name)}
                 onMouseLeave={() => setHoveredSkill(null)}
               >
-                {/* 技能名 + 等级 + 数值 */}
-                <div className="flex items-center justify-between mb-2.5">
-                  <div className="flex items-center gap-3">
-                    {/* 序号 */}
-                    <span
-                      className="text-xs text-muted-foreground font-mono opacity-40"
-                      style={{ minWidth: "20px" }}
-                    >
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <span className="text-sm font-medium text-primary tracking-wide group-hover:text-accent-foreground transition-colors duration-200">
-                      {skill.name}
-                    </span>
-                    <span className="text-xs px-2 py-0.5 border border-border text-muted-foreground rounded-sm tracking-widest uppercase">
-                      {levelLabel(skill.level)}
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono text-muted-foreground group-hover:text-primary transition-colors duration-200">
-                    {skill.level}%
-                  </span>
-                </div>
-
-                {/* 进度条轨道 */}
-                <div className="relative h-px bg-border overflow-visible">
-                  {/* 发光进度条 */}
-                  <div
-                    className="absolute top-0 left-0 h-full transition-all duration-700 ease-out"
-                    style={{
-                      width: `${skill.level}%`,
-                      background: `linear-gradient(90deg, var(--muted-foreground), var(--primary))`,
-                    }}
-                  />
-                  {/* 端点圆点 */}
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-primary border border-background transition-all duration-700 ease-out"
-                    style={{ left: `calc(${skill.level}% - 4px)` }}
-                  />
-                </div>
+                <SkillBar skill={skill} idx={idx} />
               </div>
             ))}
           </div>

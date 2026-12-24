@@ -13,6 +13,17 @@ export const MIN_IMAGE_SIZE = 24;
 export const MAX_FRAME_WIDTH = 1400;
 export const MAX_FRAME_HEIGHT = 1000;
 
+/**
+ * 卡片代表图选区：相对该帧首图原始像素的归一化矩形（0~1）。
+ * 用于作品集卡片从首图中裁出哪一块作为代表图；未设置时整张首图 cover 展示。
+ */
+export interface CoverCrop {
+  sx: number; // 选区左上角 X（相对首图宽，0~1）
+  sy: number; // 选区左上角 Y（相对首图高，0~1）
+  sw: number; // 选区宽（相对首图宽，0~1）
+  sh: number; // 选区高（相对首图高，0~1）
+}
+
 /** Frame 数据结构：一个固定画框容器，内部可放多张图片 */
 export interface FrameData {
   id: string;
@@ -23,6 +34,10 @@ export interface FrameData {
   height: number;
   /** Frame 内的所有作品图片（坐标相对 Frame 左上角） */
   images: FrameImage[];
+  /** 作品集卡片代表图选区（基于 coverImage / 首图，归一化）；未设置则用整图 */
+  coverCrop?: CoverCrop;
+  /** 整帧拼合的静态图 URL（卡片底图优先使用）；未设置则回退首图 / 手工 hero */
+  coverImage?: string;
   isEditing?: boolean;
 }
 
@@ -349,6 +364,24 @@ function normalizeImage(
   };
 }
 
+/** 解析代表图选区：数值需在 0~1 且宽高为正，否则视为未设置（整图） */
+function parseCoverCrop(raw: unknown): CoverCrop | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const sx = isNum(r.sx) ? (r.sx as number) : NaN;
+  const sy = isNum(r.sy) ? (r.sy as number) : NaN;
+  const sw = isNum(r.sw) ? (r.sw as number) : NaN;
+  const sh = isNum(r.sh) ? (r.sh as number) : NaN;
+  if (Number.isNaN(sx) || Number.isNaN(sy) || Number.isNaN(sw) || Number.isNaN(sh)) return undefined;
+  if (sw <= 0 || sh <= 0 || sx < 0 || sy < 0 || sx + sw > 1.001 || sy + sh > 1.001) return undefined;
+  return {
+    sx: Math.min(1, Math.max(0, sx)),
+    sy: Math.min(1, Math.max(0, sy)),
+    sw: Math.min(1 - sx, sw),
+    sh: Math.min(1 - sy, sh),
+  };
+}
+
 /** 把任意来源的数据整理成当前版本的 CanvasPage[]（含旧数据迁移） */
 export function normalizePages(raw: unknown): CanvasPage[] {
   if (!Array.isArray(raw)) return [];
@@ -367,6 +400,8 @@ export function normalizePages(raw: unknown): CanvasPage[] {
         width: isNum(f.width) ? f.width : 800,
         height: isNum(f.height) ? f.height : 600,
         images: [],
+        coverCrop: parseCoverCrop(f.coverCrop),
+        coverImage: typeof f.coverImage === "string" && f.coverImage.trim() ? f.coverImage : undefined,
       };
       const rawImages = Array.isArray(f.images) ? (f.images as Record<string, unknown>[]) : [];
       frame.images = rawImages.map((img, i) => normalizeImage(img ?? {}, frame, i, rawImages.length));

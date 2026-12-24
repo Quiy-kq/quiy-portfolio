@@ -165,8 +165,10 @@ export default function CanvasSidebar({
       style={{
         width: 236,
         flexShrink: 0,
-        background: "#1a1a1a",
-        borderRight: "1px solid rgba(255,255,255,0.08)",
+        background: "rgba(8,8,8,0.45)",
+        backdropFilter: "blur(20px)",
+        WebkitBackdropFilter: "blur(20px)",
+        borderRight: "1px solid rgba(255,255,255,0.06)",
         display: "flex",
         flexDirection: "column",
         height: "100%",

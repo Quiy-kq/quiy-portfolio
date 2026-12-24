@@ -358,12 +358,12 @@ export default function CanvasViewer({
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
     >
-      {/* 深色画布底 */}
+      {/* 深色画布底（透明，底色由外层根容器提供） */}
       <div
         style={{
           position: "absolute",
           inset: 0,
-          background: "#0d0d0d",
+          background: "transparent",
           zIndex: 0,
         }}
       />

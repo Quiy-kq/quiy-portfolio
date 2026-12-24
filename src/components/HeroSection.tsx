@@ -1,5 +1,6 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { resolveAsset } from "../lib/utils";
+import { useMagnet } from "../hooks/useMagnet";
 
 type NavTab = "home" | "about" | "experience" | "portfolio" | "skills" | "contact";
 
@@ -45,16 +46,21 @@ function MarqueeBanner() {
 }
 
 export default function HeroSection({ onTabChange = () => {} }: HeroSectionProps) {
+  // 中央陈字 Logo 的鼠标磁吸：位移作用在内层 wrapper，避免覆盖父级漂浮动效
+  const { ref: magnetRef, onMouseMove, onMouseLeave, transition } = useMagnet();
+
   return (
     <section data-cmp="HeroSection" className="relative min-h-screen flex flex-col overflow-hidden bg-background">
       {/* 背景装饰 - 角落的方括号 */}
       <div className="absolute top-6 right-8 text-border text-4xl font-thin opacity-40 pointer-events-none select-none">┐</div>
       <div className="absolute bottom-24 left-8 text-border text-4xl font-thin opacity-40 pointer-events-none select-none">└</div>
 
-      {/* 主内容区 */}
+      {/* 主内容区（整块区域为磁吸监听区，上下辐射到标题下方与 Scroll 之间） */}
       <div
         className="mx-auto w-full flex-1 flex flex-col px-10"
         style={{ maxWidth: "var(--page-width)", paddingTop: "calc(var(--nav-height) + 60px)" }}
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
       >
         {/* 顶部大标题 */}
         <div className="mb-4 animate-fade-in-up">
@@ -111,14 +117,25 @@ export default function HeroSection({ onTabChange = () => {} }: HeroSectionProps
             </div>
           </div>
 
-          {/* 中央 Logo */}
-          <div className="flex-1 min-w-0 flex items-center justify-center animate-float px-2" style={{ maxWidth: "480px" }}>
-            <img
-              src={resolveAsset("/center-logo.png")}
-              alt="陈淇 Quiy Logo"
-              className="w-full h-auto max-w-[min(100%,420px)] max-h-[min(42vh,380px)] object-contain select-none pointer-events-none"
-              draggable={false}
-            />
+          {/* 中央 Logo：内层 wrapper 承载磁吸位移 */}
+          <div
+            className="flex-1 min-w-0 flex items-center justify-center animate-float px-2"
+          >
+            <div
+              ref={magnetRef}
+              className="flex items-center justify-center"
+              style={{
+                transition,
+                willChange: "transform",
+              }}
+            >
+              <img
+                src={resolveAsset("/center-logo.png")}
+                alt="陈淇 Quiy Logo"
+                className="w-full h-auto max-w-[min(100%,420px)] max-h-[min(42vh,380px)] object-contain select-none pointer-events-none"
+                draggable={false}
+              />
+            </div>
           </div>
 
           {/* 右侧标语 */}

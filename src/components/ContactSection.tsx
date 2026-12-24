@@ -1,7 +1,10 @@
 import { Download, Phone, Mail } from "lucide-react";
 import { resolveAsset } from "../lib/utils";
+import { useMagnet } from "../hooks/useMagnet";
 
 export default function ContactSection() {
+  const { ref: magnetRef, onMouseMove, onMouseLeave, transition } = useMagnet();
+
   const handleDownloadResume = () => {
     console.log(`[ContactSection] Download resume clicked`);
     const link = document.createElement("a");
@@ -26,25 +29,35 @@ export default function ContactSection() {
         </h1>
       </div>
 
-      {/* 中间区域：感谢 + 陈字艺术字 + 观看 */}
-      <div className="flex-1 flex items-center justify-center relative px-16" style={{ minHeight: "400px" }}>
+      {/* 中间区域：感谢 + 陈字艺术字 + 观看（整块区域为磁吸监听区） */}
+      <div
+        className="flex-1 flex items-center justify-center relative px-16"
+        style={{ minHeight: "400px" }}
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
+      >
         {/* 左侧 "感谢" */}
         <div className="flex items-center gap-6 absolute left-16 top-1/2 -translate-y-1/2">
           <span className="text-lg text-primary tracking-widest">感谢</span>
           <div className="divider-gradient" style={{ width: "180px", height: "1px" }} />
         </div>
 
-        {/* 中央 Logo */}
+        {/* 中央 Logo：内层 wrapper 承载磁吸位移 */}
         <div
           className="animate-float flex items-center justify-center"
-          style={{ width: "clamp(220px, 32vw, 480px)" }}
         >
-          <img
-            src={resolveAsset("/center-logo.png")}
-            alt="陈淇 Quiy Logo"
-            className="w-full h-auto max-h-[min(40vh,380px)] object-contain select-none pointer-events-none"
-            draggable={false}
-          />
+          <div
+            ref={magnetRef}
+            className="flex items-center justify-center"
+            style={{ transition, willChange: "transform" }}
+          >
+            <img
+              src={resolveAsset("/center-logo.png")}
+              alt="陈淇 Quiy Logo"
+              className="w-full h-auto max-h-[min(40vh,380px)] object-contain select-none pointer-events-none"
+              draggable={false}
+            />
+          </div>
         </div>
 
         {/* 右侧 "观看" */}

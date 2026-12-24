@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronUp, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronUp, ChevronDown, Pencil, Check, X } from "lucide-react";
+import { fetchCanvasFromFile, saveCanvasToFile, type CoverCrop, type CanvasPage } from "./canvas/canvasTypes";
+import { resolveAsset } from "../lib/utils";
 
 // ─── 数据定义 ─────────────────────────────────────────────────────────────────
 
@@ -118,7 +120,279 @@ function NoiseTexture() {
   );
 }
 
+// ─── 卡片裁切编辑图层（编辑模式：大图可平移 / 滚轮缩放，卡片为剪贴蒙版）─────────────
+
+interface CropLayerProps {
+  src: string;
+  initialCrop?: CoverCrop;
+  saving: boolean;
+  onSave: (crop: CoverCrop | undefined) => void;
+  onCancel: () => void;
+}
+
+function CropLayer({ src, initialCrop, saving, onSave, onCancel }: CropLayerProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number } | null>(null);
+  const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
+  const [tf, setTf] = useState({ scale: 1, tx: 0, ty: 0 });
+  const dragRef = useRef<{ sx: number; sy: number; tx: number; ty: number } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
+  const minScaleRef = useRef(1);
+  const initedRef = useRef(false);
+
+  // 量取卡片蒙版尺寸
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoxSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setBoxSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const onImgLoad = () => {
+    const im = imgRef.current;
+    if (im && im.naturalWidth) setImgSize({ w: im.naturalWidth, h: im.naturalHeight });
+  };
+
+  // 由初始选区（或整图 cover 铺满）推导初始变换，仅初始化一次
+  useEffect(() => {
+    if (initedRef.current || !boxSize || !imgSize) return;
+    const { w: W, h: H } = imgSize;
+    const cw = boxSize.w, ch = boxSize.h;
+    let scale: number, tx: number, ty: number;
+    if (initialCrop) {
+      scale = Math.max(cw / (initialCrop.sw * W), ch / (initialCrop.sh * H));
+      tx = -(initialCrop.sx * W) * scale;
+      ty = -(initialCrop.sy * H) * scale;
+    } else {
+      scale = Math.max(cw / W, ch / H);
+      tx = (cw - W * scale) / 2;
+      ty = (ch - H * scale) / 2;
+    }
+    // 缩放下限始终按整图铺满卡片计算（不绑定选区放大尺度），保证可缩回看全图
+    minScaleRef.current = Math.max(cw / W, ch / H);
+    setTf({ scale, tx, ty });
+    initedRef.current = true;
+  }, [boxSize, imgSize, initialCrop]);
+
+  // 滚轮以卡片中心为锚点缩放（非 passive，避免页面跟着滚动）
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const cw = el.clientWidth, ch = el.clientHeight;
+      setTf((prev) => {
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        const scale = Math.min(4, Math.max(minScaleRef.current, prev.scale * factor));
+        const cx = cw / 2, cy = ch / 2;
+        const lx = (cx - prev.tx) / prev.scale;
+        const ly = (cy - prev.ty) / prev.scale;
+        return { scale, tx: cx - lx * scale, ty: cy - ly * scale };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      // 进入双指捏合：记录初始两指距离与中点（容器坐标）
+      dragRef.current = null;
+      const [a, b] = [...pointersRef.current.values()];
+      const el = boxRef.current;
+      const rect = el ? el.getBoundingClientRect() : null;
+      const ax = rect ? (a.x + b.x) / 2 - rect.left : 0;
+      const ay = rect ? (a.y + b.y) / 2 - rect.top : 0;
+      pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), midX: ax, midY: ay };
+    } else {
+      dragRef.current = { sx: e.clientX, sy: e.clientY, tx: tf.tx, ty: tf.ty };
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const el = boxRef.current;
+    if (!el) return;
+
+    // 双指：捏合缩放 + 中点平移
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const [a, b] = [...pointersRef.current.values()];
+      const rect = el.getBoundingClientRect();
+      const curDist = Math.hypot(a.x - b.x, a.y - b.y);
+      const ax = (a.x + b.x) / 2 - rect.left;
+      const ay = (a.y + b.y) / 2 - rect.top;
+      const prev = pinchRef.current;
+      const factor = prev.dist > 0 ? curDist / prev.dist : 1;
+      setTf((prevTf) => {
+        const scale = Math.min(4, Math.max(minScaleRef.current, prevTf.scale * factor));
+        const lx = (ax - prevTf.tx) / prevTf.scale;
+        const ly = (ay - prevTf.ty) / prevTf.scale;
+        return {
+          scale,
+          tx: ax - lx * scale + (ax - prev.midX),
+          ty: ay - ly * scale + (ay - prev.midY),
+        };
+      });
+      pinchRef.current = { dist: curDist, midX: ax, midY: ay };
+      return;
+    }
+
+    // 单指：拖拽平移
+    const d = dragRef.current;
+    if (!d) return;
+    setTf((prev) => ({ ...prev, tx: d.tx + (e.clientX - d.sx), ty: d.ty + (e.clientY - d.sy) }));
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+    if (pointersRef.current.size === 0) dragRef.current = null;
+  };
+
+  const handleSave = () => {
+    if (!boxSize || !imgSize) return;
+    const { w: W, h: H } = imgSize;
+    const cw = boxSize.w, ch = boxSize.h;
+    const visL = -tf.tx / tf.scale;
+    const visT = -tf.ty / tf.scale;
+    const visW = cw / tf.scale;
+    const visH = ch / tf.scale;
+    const sx = Math.min(1, Math.max(0, visL / W));
+    const sy = Math.min(1, Math.max(0, visT / H));
+    const sw = Math.min(1 - sx, Math.max(0, visW / W));
+    const sh = Math.min(1 - sy, Math.max(0, visH / H));
+    const crop: CoverCrop | undefined = sw > 0.01 && sh > 0.01 ? { sx, sy, sw, sh } : undefined;
+    onSave(crop);
+  };
+
+  return (
+    <div
+      ref={boxRef}
+      className="absolute inset-0 overflow-hidden"
+      style={{ cursor: "grab", touchAction: "none" }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      {/* 隐藏 img 仅用于读取原始像素尺寸 */}
+      <img ref={imgRef} src={resolveAsset(src)} onLoad={onImgLoad} alt="" style={{ display: "none" }} />
+
+      {/* 背景图层：backgroundSize/Position 表达缩放与平移，卡片为剪贴蒙版 */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: `url(${resolveAsset(src)})`,
+          backgroundRepeat: "no-repeat",
+          ...(imgSize
+            ? {
+                backgroundSize: `${imgSize.w * tf.scale}px ${imgSize.h * tf.scale}px`,
+                backgroundPosition: `${tf.tx}px ${tf.ty}px`,
+              }
+            : { backgroundSize: "cover", backgroundPosition: "center" }),
+        }}
+      />
+
+      {/* 编辑操作按钮 */}
+      <div
+        className="absolute top-2 right-2 flex gap-2"
+        style={{ pointerEvents: "auto" }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          title="保存裁切"
+          className="flex items-center justify-center w-7 h-7 rounded-sm"
+          style={{ background: "var(--foreground)", color: "#000", border: "1px solid var(--foreground)", cursor: saving ? "default" : "pointer", opacity: saving ? 0.6 : 1 }}
+        >
+          <Check size={14} />
+        </button>
+        <button
+          onClick={onCancel}
+          title="取消"
+          className="flex items-center justify-center w-7 h-7 rounded-sm"
+          style={{ background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid var(--border)", cursor: "pointer" }}
+        >
+          <X size={14} />
+        </button>
+      </div>
+
+      <div
+        className="absolute bottom-2 left-0 right-0 text-center pointer-events-none"
+        style={{ fontSize: "9px", letterSpacing: "0.15em", color: "rgba(255,255,255,0.7)" }}
+      >
+        拖动平移 · 滚轮 / 双指缩放
+      </div>
+    </div>
+  );
+}
+
 // ─── 作品卡片 ─────────────────────────────────────────────────────────────────
+
+// 浏览态只读封面：按保存的归一化选区用像素换算定位，与编辑态同一套算法
+function StaticCover({ src, crop }: { src: string; crop?: CoverCrop }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setBox({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const onImgLoad = () => {
+    const im = imgRef.current;
+    if (im && im.naturalWidth) setNat({ w: im.naturalWidth, h: im.naturalHeight });
+  };
+
+  let size = "cover";
+  let pos = "center";
+  if (box && nat) {
+    const { w: W, h: H } = nat;
+    const cw = box.w, ch = box.h;
+    let scale: number, tx: number, ty: number;
+    if (crop) {
+      scale = Math.max(cw / (crop.sw * W), ch / (crop.sh * H));
+      tx = -(crop.sx * W) * scale;
+      ty = -(crop.sy * H) * scale;
+    } else {
+      scale = Math.max(cw / W, ch / H);
+      tx = (cw - W * scale) / 2;
+      ty = (ch - H * scale) / 2;
+    }
+    size = `${W * scale}px ${H * scale}px`;
+    pos = `${tx}px ${ty}px`;
+  }
+
+  return (
+    <div
+      ref={boxRef}
+      className="absolute inset-0 w-full h-full"
+      style={{
+        backgroundImage: `url(${resolveAsset(src)})`,
+        backgroundRepeat: "no-repeat",
+        backgroundSize: size,
+        backgroundPosition: pos,
+      }}
+    >
+      <img ref={imgRef} src={resolveAsset(src)} onLoad={onImgLoad} alt="" style={{ display: "none" }} />
+    </div>
+  );
+}
 
 interface WorkCardProps {
   item: WorkItem;
@@ -126,18 +400,23 @@ interface WorkCardProps {
   catIndex: number;
   categoryId: string;
   frameIndex: number;
-  navigate: ReturnType<typeof useNavigate>;
+  previewUrl?: string;
+  coverCrop?: CoverCrop;
+  editMode: boolean;
+  isEditing: boolean;
+  saving: boolean;
+  onStartEdit?: () => void;
+  onNavigate?: () => void;
+  onSaveCrop?: (crop: CoverCrop | undefined) => void;
+  onCancelEdit?: () => void;
 }
 
-function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: WorkCardProps) {
+function WorkCard({ item, index, catIndex, categoryId, frameIndex, previewUrl, coverCrop, editMode, isEditing, saving, onStartEdit, onNavigate, onSaveCrop, onCancelEdit }: WorkCardProps) {
   const [hovered, setHovered] = useState(false);
-
-  // Frame ID 格式与 canvasTypes.ts 中 generateCanvasPages 保持一致
-  const frameId = `${categoryId}-frame-${frameIndex}`;
-
-  const handleClick = () => {
-    navigate(`/canvas?page=canvas-${catIndex}&frame=${frameId}`);
-  };
+  // 仅带鼠标/精准指针的桌面端才有 hover 悬停态；手机/iPad 触屏不触发预览与 hover 反馈
+  const hoverCapable =
+    typeof window !== "undefined" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   // 不同尺寸对应不同高度
   const heightMap: Record<WorkItem["size"], number> = {
@@ -153,17 +432,18 @@ function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: W
   return (
     <div
       data-cmp="WorkCard"
-      className="relative cursor-pointer overflow-hidden bg-card border border-border"
-      onClick={handleClick}
+      className="relative overflow-hidden bg-card border border-border"
+      onClick={editMode ? (isEditing ? undefined : onStartEdit) : onNavigate}
       style={{
         height: `${h}px`,
         marginTop: `${nudge}px`,
         borderRadius: "2px",
+        cursor: editMode ? (isEditing ? "default" : "pointer") : "pointer",
         transition: "border-color 0.3s ease, transform 0.35s cubic-bezier(0.34,1.36,0.64,1)",
         transform: hovered ? "translateY(-6px)" : "translateY(0)",
         animationDelay: `${index * 70}ms`,
       }}
-      onMouseEnter={() => setHovered(true)}
+      onMouseEnter={() => { if (hoverCapable) setHovered(true); }}
       onMouseLeave={() => setHovered(false)}
     >
       {/* 微格纹背景 */}
@@ -178,6 +458,25 @@ function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: W
           opacity: 0.6,
         }}
       />
+
+      {/* 编辑模式：可平移 / 缩放的裁切图层（卡片为剪贴蒙版）；
+          浏览模式：hover 显代表图，透明度 25%，有选区则按选区裁显 */}
+      {isEditing && previewUrl ? (
+        <CropLayer
+          src={previewUrl}
+          initialCrop={coverCrop}
+          saving={saving}
+          onSave={(crop) => onSaveCrop?.(crop)}
+          onCancel={() => onCancelEdit?.()}
+        />
+      ) : previewUrl ? (
+        <div
+          className="absolute inset-0 w-full h-full pointer-events-none"
+          style={{ opacity: hovered ? 0.25 : 0, transition: "opacity 0.35s ease" }}
+        >
+          <StaticCover src={previewUrl} crop={coverCrop} />
+        </div>
+      ) : null}
 
       {/* hover 时亮线扫过 */}
       {hovered && (
@@ -208,8 +507,9 @@ function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: W
         </span>
       </div>
 
-      {/* 中央大字占位圆 */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+      {/* 中央大字占位圆（编辑态隐藏，避免遮挡图层） */}
+      {!isEditing && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <div
           style={{
             width: `${Math.min(h * 0.45, 100)}px`,
@@ -222,6 +522,7 @@ function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: W
           }}
         />
       </div>
+      )}
 
       {/* 底部信息条 */}
       <div
@@ -254,15 +555,16 @@ function WorkCard({ item, index, catIndex, categoryId, frameIndex, navigate }: W
 
 // ─── 横线装饰 ─────────────────────────────────────────────────────────────────
 
-function RuleLine({ vertical = false, length = 80, opacity = 0.2 }: { vertical?: boolean; length?: number; opacity?: number }) {
+function RuleLine({ vertical = false, length = 80, opacity = 0.2, fill = false }: { vertical?: boolean; length?: number; opacity?: number; fill?: boolean }) {
   return (
     <div
       style={{
-        width: vertical ? "1px" : `${length}px`,
+        width: vertical ? "1px" : fill ? "auto" : `${length}px`,
         height: vertical ? `${length}px` : "1px",
         background: `var(--foreground)`,
         opacity,
         flexShrink: 0,
+        ...(fill ? { flex: "1 1 0", minWidth: 0 } : {}),
       }}
     />
   );
@@ -278,6 +580,58 @@ export default function PortfolioSection() {
   const [animKey, setAnimKey] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const autoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 各分类画板代表图预览：key=categoryId，数组下标=frameIndex，值=代表图地址
+  const [previewMap, setPreviewMap] = useState<Record<string, string[]>>({});
+  // 各分类画板代表图选区：与 previewMap 同下标；未设置选区的帧为 undefined（整图）
+  const [coverCropMap, setCoverCropMap] = useState<Record<string, (CoverCrop | undefined)[]>>({});
+  // 完整画布快照（用于编辑模式写回 json）；编辑开关与当前编辑中的卡片
+  const [pagesSnap, setPagesSnap] = useState<CanvasPage[]>([]);
+  const [editMode, setEditMode] = useState(false);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchCanvasFromFile().then((snap) => {
+      if (!mounted || !snap) return;
+      setPagesSnap(snap.pages);
+      const map: Record<string, string[]> = {};
+      const crops: Record<string, (CoverCrop | undefined)[]> = {};
+      for (const page of snap.pages) {
+        const arr: string[] = [];
+        const cropArr: (CoverCrop | undefined)[] = [];
+        for (const frame of page.frames) {
+          const m = /-frame-(\d+)$/.exec(frame.id);
+          if (!m) continue; // 跳过封面/目录等前置页
+          const idx = Number(m[1]);
+          const first = frame.images[0];
+          arr[idx] = frame.coverImage || (first ? first.thumbnailUrl || first.url : "");
+          cropArr[idx] = frame.coverCrop;
+        }
+        map[page.categoryId] = arr;
+        crops[page.categoryId] = cropArr;
+      }
+      // 手工 hero 覆盖：仅当该帧既无整帧静态图、也无选区时才使用；
+      // 帧内已有 coverImage 或 coverCrop 的，优先按其展示。
+      const applyHero = (cat: string, idx: number, hero: string) => {
+        if (crops[cat]?.[idx] || map[cat]?.[idx]) return;
+        map[cat][idx] = hero;
+      };
+      applyHero("BW2026", 1, "/works/thumbs/work-030-B-4-hero.webp");
+      applyHero("BW2026", 2, "/works/thumbs/work-064-C-2.png.webp");
+      applyHero("BW2026", 4, "/works/thumbs/work-033-E-2-hero.webp");
+      applyHero("poster", 2, "/works/thumbs/work-222-C-3.png.webp");
+      applyHero("poster", 3, "/works/thumbs/work-229-D-1-hero.webp");
+      applyHero("poster", 4, "/works/thumbs/work-230-E-1-hero.webp");
+      // VIS手册首张卡片展示封面/目录画板(pre)
+      const maoju = snap.pages.find((p) => p.categoryId === "MaojuVis");
+      const preFrame = maoju?.frames.find((f) => f.id === "MaojuVis-frame-pre");
+      if (preFrame?.coverImage) map["MaojuVis"][0] = preFrame.coverImage;
+      setPreviewMap(map);
+      setCoverCropMap(crops);
+    });
+    return () => { mounted = false; };
+  }, []);
 
   const total = CATEGORIES.length;
   const active = CATEGORIES[activeIndex];
@@ -312,6 +666,46 @@ export default function PortfolioSection() {
     goTo(idx, idx > activeIndex ? "down" : "up");
   };
 
+  // ── 卡片代表图裁切编辑（编辑模式）─────────────────────────────
+  const editingKeyOf = (catId: string, frameIndex: number) => `${catId}:${frameIndex}`;
+
+  const startCardEdit = (catId: string, frameIndex: number) => {
+    setEditingKey(editingKeyOf(catId, frameIndex));
+  };
+
+  // 点击卡片跳转到画板编辑器对应帧
+  const goCanvas = (catIdx: number, catId: string, fIdx: number) => {
+    navigate(`/canvas?page=canvas-${catIdx}&frame=${catId}-frame-${fIdx}`);
+  };
+
+  const saveCardCrop = async (catId: string, frameIndex: number, crop: CoverCrop | undefined) => {
+    const next: CanvasPage[] = pagesSnap.map((p) => {
+      if (p.categoryId !== catId) return p;
+      return {
+        ...p,
+        frames: p.frames.map((f) => {
+          const m = /-frame-(\d+)$/.exec(f.id);
+          const idx = m ? Number(m[1]) : -1;
+          return idx === frameIndex ? { ...f, coverCrop: crop } : f;
+        }),
+      };
+    });
+    setSaving(true);
+    const result = await saveCanvasToFile(next);
+    setSaving(false);
+    if (result.ok) {
+      setPagesSnap(next);
+      setCoverCropMap((prev) => {
+        const arr = [...(prev[catId] ?? [])];
+        arr[frameIndex] = crop;
+        return { ...prev, [catId]: arr };
+      });
+      // 保存后留在当前卡片编辑态，便于继续微调或切换下一张
+    }
+  };
+
+  const cancelCardEdit = () => setEditingKey(null);
+
   // 计算卡片分布：将 items 分配到两列
   const col1Items = active.items.filter((_, i) => i % 2 === 0);
   const col2Items = active.items.filter((_, i) => i % 2 === 1);
@@ -344,7 +738,26 @@ export default function PortfolioSection() {
             · PORTFOLIO ·
           </span>
         </div>
-        <RuleLine length={9999} opacity={0.1} />
+        <RuleLine fill opacity={0.1} />
+        {import.meta.env.DEV && (
+          <button
+            onClick={() => { setEditMode((v) => !v); setEditingKey(null); }}
+            className="flex items-center gap-2 flex-shrink-0"
+            style={{
+              fontSize: "11px",
+              letterSpacing: "0.15em",
+              padding: "5px 10px",
+              borderRadius: "2px",
+              background: editMode ? "var(--accent)" : "transparent",
+              color: editMode ? "#000" : "var(--foreground)",
+              border: "1px solid var(--border)",
+              cursor: "pointer",
+            }}
+          >
+            {editMode ? <Check size={12} /> : <Pencil size={12} />}
+            {editMode ? "退出编辑" : "编辑卡片"}
+          </button>
+        )}
         <span className="text-muted-foreground flex-shrink-0" style={{ fontSize: "11px", letterSpacing: "0.2em" }}>
           {active.index} / {String(total).padStart(2, "0")}
         </span>
@@ -475,7 +888,15 @@ export default function PortfolioSection() {
                     catIndex={activeIndex}
                     categoryId={active.id}
                     frameIndex={frameIndex}
-                    navigate={navigate}
+                    previewUrl={previewMap[active.id]?.[frameIndex]}
+                    coverCrop={coverCropMap[active.id]?.[frameIndex]}
+                    editMode={editMode}
+                    isEditing={editingKey === editingKeyOf(active.id, frameIndex)}
+                    saving={saving}
+                    onStartEdit={() => startCardEdit(active.id, frameIndex)}
+                    onNavigate={() => goCanvas(activeIndex, active.id, frameIndex)}
+                    onSaveCrop={(crop) => saveCardCrop(active.id, frameIndex, crop)}
+                    onCancelEdit={cancelCardEdit}
                   />
                 );
               })}
@@ -492,7 +913,15 @@ export default function PortfolioSection() {
                     catIndex={activeIndex}
                     categoryId={active.id}
                     frameIndex={frameIndex}
-                    navigate={navigate}
+                    previewUrl={previewMap[active.id]?.[frameIndex]}
+                    coverCrop={coverCropMap[active.id]?.[frameIndex]}
+                    editMode={editMode}
+                    isEditing={editingKey === editingKeyOf(active.id, frameIndex)}
+                    saving={saving}
+                    onStartEdit={() => startCardEdit(active.id, frameIndex)}
+                    onNavigate={() => goCanvas(activeIndex, active.id, frameIndex)}
+                    onSaveCrop={(crop) => saveCardCrop(active.id, frameIndex, crop)}
+                    onCancelEdit={cancelCardEdit}
                   />
                 );
               })}

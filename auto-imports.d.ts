@@ -40,9 +40,11 @@ declare global {
   const Clock: typeof import('lucide-react').Clock
   const Command: typeof import('lucide-react').Command
   const Contact: typeof import('lucide-react').Contact
+  const Crop: typeof import('lucide-react').Crop
   const Delete: typeof import('lucide-react').Delete
   const Download: typeof import('lucide-react').Download
   const Edit3: typeof import('lucide-react').Edit3
+  const Eraser: typeof import('lucide-react').Eraser
   const Eye: typeof import('lucide-react').Eye
   const EyeOff: typeof import('lucide-react').EyeOff
   const Figma: typeof import('lucide-react').Figma
@@ -84,6 +86,7 @@ declare global {
   const Redo2: typeof import('lucide-react').Redo2
   const Route: typeof import('lucide-react').Route
   const Save: typeof import('lucide-react').Save
+  const Scroll: typeof import('lucide-react').Scroll
   const SearchIcon: typeof import('lucide-react').SearchIcon
   const Section: typeof import('lucide-react').Section
   const Sheet: typeof import('lucide-react').Sheet

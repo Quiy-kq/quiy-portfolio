@@ -323,8 +323,9 @@ function CanvasToolbar({
             ...toolBtn,
             flex: 1,
             justifyContent: "center",
-            background: hasSavedData ? "rgba(20,20,20,0.85)" : "rgba(255,255,255,0.92)",
-            backdropFilter: "blur(12px)",
+            background: hasSavedData ? "rgba(8,8,8,0.6)" : "rgba(255,255,255,0.92)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
             border: `1px solid ${hasSavedData ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.95)"}`,
             color: hasSavedData ? "rgba(255,255,255,0.85)" : "#0d0d0d",
             cursor: isSaving ? "wait" : "pointer",
@@ -339,7 +340,7 @@ function CanvasToolbar({
           onMouseLeave={(e) => {
             const el = e.currentTarget as HTMLButtonElement;
             if (isSaving) return;
-            el.style.background = hasSavedData ? "rgba(20,20,20,0.85)" : "rgba(255,255,255,0.92)";
+            el.style.background = hasSavedData ? "rgba(8,8,8,0.6)" : "rgba(255,255,255,0.92)";
             el.style.color = hasSavedData ? "rgba(255,255,255,0.85)" : "#0d0d0d";
           }}
           title="保存画布 (Ctrl+S)"
@@ -361,8 +362,9 @@ function CanvasToolbar({
           ...toolBtn,
           flex: 1,
           justifyContent: "center",
-          background: editMode ? "rgba(255,255,255,0.15)" : "rgba(20,20,20,0.85)",
-          backdropFilter: "blur(12px)",
+          background: editMode ? "rgba(255,255,255,0.15)" : "rgba(8,8,8,0.6)",
+          backdropFilter: "blur(20px)",
+          WebkitBackdropFilter: "blur(20px)",
           border: `1px solid ${editMode ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.1)"}`,
           color: "rgba(255,255,255,0.8)",
         }}
@@ -373,7 +375,7 @@ function CanvasToolbar({
         }}
         onMouseLeave={(e) => {
           const el = e.currentTarget as HTMLButtonElement;
-          el.style.background = editMode ? "rgba(255,255,255,0.15)" : "rgba(20,20,20,0.85)";
+          el.style.background = editMode ? "rgba(255,255,255,0.15)" : "rgba(8,8,8,0.6)";
           el.style.color = "rgba(255,255,255,0.8)";
         }}
         title={editMode ? "退出编辑模式" : "进入编辑模式"}
@@ -904,9 +906,28 @@ const {
   //  · 无聚焦目标（总览进入）→ zoom out，缩小展示全部 Frame
   //  · 一旦定位完成，用户手动平移/缩放不再被自动重置
   const positionedRef = useRef<{ page: string; focus: string | null } | null>(null);
+  // URL 指定画框只在数据就绪后定位一次，避免异步加载期间反复 invalidate 取消 raf
+  const initialFocusRef = useRef(false);
+
+  // ── 初始进入：按 URL 的 frame 参数定位到对应画框（仅一次，同步执行，不包 raf）──
+  useEffect(() => {
+    if (initialFocusRef.current) return;
+    if (!hasSavedData || !currentPageId || !initialFrameId) return;
+    const frame = currentPage?.frames.find((f) => f.id === initialFrameId);
+    if (!frame) return;
+    initialFocusRef.current = true;
+    const container = viewerContainerRef.current;
+    const vw = container?.clientWidth ?? 1280;
+    const vh = container?.clientHeight ?? 960;
+    setViewport(computeViewportForFrame(frame, vw, vh));
+    selectFrame(initialFrameId);
+  }, [hasSavedData, currentPageId, currentPage, initialFrameId, setViewport, selectFrame]);
 
   useEffect(() => {
     if (!currentPageId) return;
+    // 等待画布数据（canvas-data.json）就绪后再做初始定位，
+    // 避免在空帧上定位并被 positionedRef 锁定，导致进入时停在错误画框
+    if (!hasSavedData) return;
 
     // 首次渲染时容器可能尚未完成布局，下一帧再定位
     const raf = requestAnimationFrame(() => {
@@ -958,6 +979,7 @@ const {
     pendingFocus,
     focusedFrameId,
     currentPage,
+    hasSavedData,
     setFocusedFrame,
     selectFrame,
   ]);
@@ -1096,8 +1118,9 @@ const {
             position: "sticky",
             top: 0,
             zIndex: 20,
-            background: "rgba(10,10,10,0.9)",
+            background: "rgba(8,8,8,0.45)",
             backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
             borderBottom: "1px solid rgba(255,255,255,0.06)",
             padding: "14px 32px",
             display: "flex",
@@ -1231,6 +1254,9 @@ const {
         width: "100vw",
         height: "100vh",
         background: "#0d0d0d",
+        backgroundImage:
+          "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
+        backgroundSize: "40px 40px",
         display: "flex",
         overflow: "hidden",
         fontFamily: "var(--fontSans)",
@@ -1338,8 +1364,9 @@ const {
           style={{
             height: 44,
             flexShrink: 0,
-            background: "rgba(13,13,13,0.9)",
+            background: "rgba(8,8,8,0.45)",
             backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
             borderBottom: "1px solid rgba(255,255,255,0.06)",
             display: "flex",
             alignItems: "center",

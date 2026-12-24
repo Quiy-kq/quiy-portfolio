@@ -15,7 +15,7 @@ import {
 import { cascadePlacement } from "./canvasTypes";
 import { fileToFrameImage, isAcceptedImage } from "./canvasImport";
 import { useCanvas } from "./CanvasContext";
-import { Trash2, Upload, Edit3, Check, X, GripHorizontal } from "lucide-react";
+import { Trash2, Upload, Edit3, Check, X, GripHorizontal, Crop, Eraser } from "lucide-react";
 import { resolveAsset } from "../../lib/utils";
 
 interface CanvasFrameProps {
@@ -214,6 +214,7 @@ export default function CanvasFrame({
     addFrameImages,
     renameFrame,
     updateFrameSilent,
+    updateFrame,
     updateFrameImageSilent,
     updateFrameImage,
     deleteFrame,
@@ -335,6 +336,122 @@ export default function CanvasFrame({
     const s = m.a;
     return s > 0.05 ? s : 1;
   }, []);
+
+  // ── 卡片代表图选区框选（基于首图）─────────────────────────────────────────
+  const [cropMode, setCropMode] = useState(false);
+  /** 选区矩形（相对帧内容层，画布坐标）；null = 未设置选区（整图展示） */
+  const [cropRect, setCropRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const cropRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const cropDragRef = useRef({ startX: 0, startY: 0, drawing: false });
+  const contentLayerRef = useRef<HTMLDivElement>(null);
+  const coverImage = frame.images[0];
+
+  const setRect = useCallback((r: { x: number; y: number; w: number; h: number } | null) => {
+    cropRectRef.current = r;
+    setCropRect(r);
+  }, []);
+
+  // 鼠标事件 → 帧内容层内的画布坐标
+  const pointToLayer = useCallback(
+    (e: { clientX: number; clientY: number }) => {
+      const layer = contentLayerRef.current;
+      if (!layer) return { x: 0, y: 0 };
+      const rect = layer.getBoundingClientRect();
+      const scale = readScale();
+      return { x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale };
+    },
+    [readScale]
+  );
+
+  // 归一化选区 → 首图盒上的帧坐标矩形
+  const cropToRect = useCallback((): { x: number; y: number; w: number; h: number } | null => {
+    if (!coverImage || !frame.coverCrop) return null;
+    const c = frame.coverCrop;
+    return {
+      x: coverImage.x + c.sx * coverImage.width,
+      y: coverImage.y + c.sy * coverImage.height,
+      w: Math.max(20, c.sw * coverImage.width),
+      h: Math.max(20, c.sh * coverImage.height),
+    };
+  }, [coverImage, frame.coverCrop]);
+
+  // 帧坐标矩形 → 首图归一化选区；矩形过小或未覆盖首图时返回 null
+  const rectToCrop = useCallback(
+    (rect: { x: number; y: number; w: number; h: number }) => {
+      if (!coverImage) return null;
+      const rw = Math.max(0, rect.w);
+      const rh = Math.max(0, rect.h);
+      if (rw < 16 || rh < 16) return null;
+      const sx = Math.min(1, Math.max(0, (rect.x - coverImage.x) / coverImage.width));
+      const sy = Math.min(1, Math.max(0, (rect.y - coverImage.y) / coverImage.height));
+      const sw = Math.min(1 - sx, rw / coverImage.width);
+      const sh = Math.min(1 - sy, rh / coverImage.height);
+      if (sw <= 0.02 || sh <= 0.02) return null;
+      return { sx, sy, sw, sh };
+    },
+    [coverImage]
+  );
+
+  // 进入/退出框选模式：进入时把已有选区还原到帧坐标矩形
+  const toggleCropMode = useCallback(() => {
+    setCropMode((prev) => {
+      const next = !prev;
+      setRect(next ? cropToRect() : null);
+      return next;
+    });
+  }, [cropToRect, setRect]);
+
+  // 框选拖拽：在内容层按下开始画矩形
+  const handleCropMouseDown = (e: React.MouseEvent) => {
+    if (!editMode || !coverImage) return;
+    if (e.button === 1) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const p = pointToLayer(e);
+    cropDragRef.current = { startX: p.x, startY: p.y, drawing: true };
+    setRect({ x: p.x, y: p.y, w: 0, h: 0 });
+  };
+
+  // 清除代表图选区（回到整图展示）
+  const clearCrop = useCallback(() => {
+    updateFrame(pageId, frame.id, { coverCrop: undefined }, "清除代表图选区");
+    setRect(null);
+  }, [updateFrame, pageId, frame.id, setRect]);
+
+  // 框选拖拽的高频移动 / 结束
+  useEffect(() => {
+    if (!cropMode) return;
+    const onMove = (e: MouseEvent) => {
+      if (!cropDragRef.current.drawing) return;
+      const p = pointToLayer(e);
+      const s = cropDragRef.current;
+      setRect({
+        x: Math.min(s.startX, p.x),
+        y: Math.min(s.startY, p.y),
+        w: Math.abs(p.x - s.startX),
+        h: Math.abs(p.y - s.startY),
+      });
+    };
+    const onUp = () => {
+      if (!cropDragRef.current.drawing) return;
+      cropDragRef.current.drawing = false;
+      const rect = cropRectRef.current;
+      if (!rect) return;
+      const crop = rectToCrop(rect);
+      if (crop) {
+        updateFrame(pageId, frame.id, { coverCrop: crop }, "设置代表图选区");
+      } else {
+        // 选区过小 → 还原原选区（若无原选区则清空）
+        setRect(cropToRect());
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [cropMode, pointToLayer, rectToCrop, cropToRect, setRect, updateFrame, pageId, frame.id]);
 
   /**
    * Frame 整体拖拽开始。
@@ -999,6 +1116,7 @@ export default function CanvasFrame({
 
       {/* ── Frame 图片层（自由叠放）────────────────── */}
       <div
+        ref={contentLayerRef}
         style={{
           position: "absolute",
           left: 0,
@@ -1030,6 +1148,58 @@ export default function CanvasFrame({
           onRenameImageCommit={commitRenameImage}
           onRenameImageCancel={cancelRenameImage}
         />
+
+        {/* ── 代表图选区：框选模式下的捕获层 + 选框 ── */}
+        {cropMode && (
+          <>
+            {/* 捕获层：拦截鼠标拖拽，避免触发图片 / 帧拖拽 */}
+            <div
+              data-crop-capture="true"
+              onMouseDown={handleCropMouseDown}
+              style={{
+                position: "absolute",
+                inset: 0,
+                zIndex: 20,
+                cursor: "crosshair",
+                background: "rgba(0,0,0,0.12)",
+              }}
+            />
+            {/* 选区矩形：框内透出图片，框外压暗，四角控制点 */}
+            {cropRect && cropRect.w > 0 && cropRect.h > 0 && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: cropRect.x,
+                  top: cropRect.y,
+                  width: cropRect.w,
+                  height: cropRect.h,
+                  border: "1.5px solid rgba(255,210,80,0.95)",
+                  boxShadow: "0 0 0 1000px rgba(0,0,0,0.35)",
+                  zIndex: 21,
+                  pointerEvents: "none",
+                }}
+              >
+                {(["nw", "ne", "sw", "se"] as const).map((h) => (
+                  <div
+                    key={h}
+                    style={{
+                      position: "absolute",
+                      width: 9,
+                      height: 9,
+                      background: "#ffd250",
+                      border: "1px solid rgba(0,0,0,0.4)",
+                      borderRadius: 2,
+                      ...(h === "nw" && { top: -5, left: -5 }),
+                      ...(h === "ne" && { top: -5, right: -5 }),
+                      ...(h === "sw" && { bottom: -5, left: -5 }),
+                      ...(h === "se" && { bottom: -5, right: -5 }),
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* ── Frame 标题栏（底部）───────────────────── */}
@@ -1140,6 +1310,30 @@ export default function CanvasFrame({
             >
               <Upload size={11} />
             </button>
+            <button
+              data-frame-action="crop"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); toggleCropMode(); }}
+              style={{
+                ...iconBtnStyle,
+                color: cropMode ? "#ffd250" : iconBtnStyle.color,
+                background: cropMode ? "rgba(255,210,80,0.15)" : "none",
+              }}
+              title={cropMode ? "退出框选代表图" : "框选卡片代表图区域"}
+            >
+              <Crop size={11} />
+            </button>
+            {frame.coverCrop && (
+              <button
+                data-frame-action="crop-clear"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); clearCrop(); }}
+                style={{ ...iconBtnStyle, color: "rgba(160,200,255,0.7)" }}
+                title="清除选区，卡片改用整图"
+              >
+                <Eraser size={11} />
+              </button>
+            )}
             <button
               data-frame-action="delete-frame"
               onMouseDown={(e) => e.stopPropagation()}
