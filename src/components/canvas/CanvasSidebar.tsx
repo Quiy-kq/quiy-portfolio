@@ -651,6 +651,7 @@ export default function CanvasSidebar({
                                   src={resolveAsset(img.thumbnailUrl || img.url)}
                                   alt=""
                                   draggable={false}
+                                  decoding="async"
                                   style={{
                                     width: "100%",
                                     height: "100%",

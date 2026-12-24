@@ -1526,6 +1526,7 @@ function FrameImageLayer({
               src={imgSrc}
               alt={img.name}
               draggable={false}
+              decoding="async"
               onError={() => {
                 // 缩略图加载失败时回退到原图 url 重载；原图也失败则不再切换
                 if (img.thumbnailUrl && !brokenThumbIds.has(img.id)) {
